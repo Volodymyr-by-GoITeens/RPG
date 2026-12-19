@@ -1,54 +1,37 @@
-// =====================================================
-//  RPG на Phaser — графіка з набору Ninja Adventure
-// =====================================================
+const TILE = 16;
+const SCALE = 3;
+const MAP_W = 40;
+const MAP_H = 30;
+const GRASS_FRAME = 264;
 
-// ----- Налаштування -----
-const TILE = 16;         // розмір однієї клітинки в наборі (16×16 пікселів)
-const SCALE = 3;         // у скільки разів збільшуємо піксель-арт
-const MAP_W = 40;        // ширина світу в клітинках
-const MAP_H = 30;        // висота світу в клітинках
-const GRASS_FRAME = 264; // номер плитки трави у floor.png (275 — темніша трава)
-
-// Де в nature.png (TilesetNature.png) лежать потрібні картинки: x, y, ширина, висота у пікселях
 const NATURE_PARTS = {
-  tree:    [0, 0, 32, 32],      // зелене дерево
-  rock:    [256, 128, 32, 32],  // сірий камінь
-  flower1: [0, 176, 16, 16],    // соняшник
-  flower2: [96, 176, 16, 16],   // ромашка
-  bush:    [16, 160, 16, 16],   // кущик
+  tree:    [0, 0, 32, 32],
+  rock:    [256, 128, 32, 32],
+  flower1: [0, 176, 16, 16],
+  flower2: [96, 176, 16, 16],
+  bush:    [16, 160, 16, 16],
 };
 
-// У SpriteSheet.png персонажів 4 стовпці: вниз, вгору, вліво, вправо
 const DIR_COL = { down: 0, up: 1, left: 2, right: 3 };
 
-
-// =====================================================
-//  Базовий клас для всіх персонажів
-// =====================================================
 class Character extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, tileX, tileY, texture) {
-    // переводимо клітинки в пікселі
     super(scene, tileX * TILE * SCALE, tileY * TILE * SCALE, texture, 0);
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
     this.setScale(SCALE);
-    this.body.setSize(10, 10).setOffset(3, 6); // "ноги" персонажа
+    this.body.setSize(10, 10).setOffset(3, 6);
     this.direction = 'down';
   }
 
-  // поворот обличчям у потрібний бік
   face(direction) {
     this.direction = direction;
     this.setFrame(DIR_COL[direction]);
   }
 }
 
-
-// =====================================================
-//  Головний герой
-// =====================================================
 class Player extends Character {
   constructor(scene, tileX, tileY) {
     super(scene, tileX, tileY, 'player');
@@ -74,7 +57,7 @@ class Player extends Character {
     if (down)  vy = 1;
 
     this.setVelocity(vx, vy);
-    this.body.velocity.normalize().scale(this.speed); // однакова швидкість і по діагоналі
+    this.body.velocity.normalize().scale(this.speed);
 
     if (vx < 0) this.direction = 'left';
     else if (vx > 0) this.direction = 'right';
@@ -90,29 +73,20 @@ class Player extends Character {
   }
 }
 
-
-// =====================================================
-//  NPC — персонаж, з яким можна поговорити
-// =====================================================
 class NPC extends Character {
   constructor(scene, tileX, tileY, name, phrase) {
     super(scene, tileX, tileY, 'npc');
     this.name = name;
     this.phrase = phrase;
-    this.body.setImmovable(true); // герой не зможе його штовхати
+    this.body.setImmovable(true);
   }
 
-  // чи стоїть герой поруч
   isNear(player) {
     const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
     return distance < TILE * SCALE * 1.8;
   }
 }
 
-
-// =====================================================
-//  Ігрова сцена
-// =====================================================
 class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
@@ -122,19 +96,17 @@ class GameScene extends Phaser.Scene {
     this.missing = [];
     this.load.on('loaderror', (file) => this.missing.push(file.key));
 
-    // Фон
     this.load.spritesheet('floor', 'assets/background/background.png', { frameWidth: TILE, frameHeight: TILE });
-    // Персонажі
+
     this.load.spritesheet('player', 'assets/player/player.png', { frameWidth: TILE, frameHeight: TILE });
     this.load.spritesheet('npc', 'assets/npc/npc.png', { frameWidth: TILE, frameHeight: TILE });
-    // Перешкоди і декор — усе в одному тайлсеті природи
+
     this.load.image('nature', 'assets/obstacles/obstacles.png');
   }
 
   create() {
     this.makeFallbacks();
 
-    // вирізаємо з nature.png дерево, камінь, квіти як окремі кадри
     const natureTex = this.textures.get('nature');
     Object.entries(NATURE_PARTS).forEach(([name, [x, y, w, h]]) => {
       natureTex.add(name, 0, x, y, w, h);
@@ -144,12 +116,10 @@ class GameScene extends Phaser.Scene {
     const worldH = MAP_H * TILE * SCALE;
     this.physics.world.setBounds(0, 0, worldW, worldH);
 
-    // ----- Фон: трава на весь світ -----
     this.add.tileSprite(0, 0, worldW / SCALE, worldH / SCALE, 'floor', GRASS_FRAME)
       .setOrigin(0)
       .setScale(SCALE);
 
-    // ----- Декор (без зіткнень) -----
     for (let i = 0; i < 40; i++) {
       const x = Phaser.Math.Between(1, MAP_W - 2) * TILE * SCALE;
       const y = Phaser.Math.Between(1, MAP_H - 2) * TILE * SCALE;
@@ -157,32 +127,26 @@ class GameScene extends Phaser.Scene {
       this.add.image(x, y, 'nature', decor).setScale(SCALE);
     }
 
-    // ----- Перешкоди -----
     this.obstacles = this.physics.add.staticGroup();
     const trees = [[5, 5], [6, 5], [12, 8], [20, 4], [25, 12], [8, 18], [30, 20], [15, 22], [33, 6]];
     const rocks = [[10, 12], [18, 15], [27, 8], [22, 24], [35, 25]];
     trees.forEach(([x, y]) => this.addObstacle(x, y, 'tree'));
     rocks.forEach(([x, y]) => this.addObstacle(x, y, 'rock'));
 
-    // ----- Анімації ходьби -----
     this.createWalkAnims('player');
 
-    // ----- Персонажі -----
     this.player = new Player(this, 10, 8);
     this.npcs = [
       new NPC(this, 14, 6, 'Старий майстер', 'Вітаю, юний ніндзя! Пройди на схід, там на тебе чекає пригода.'),
       new NPC(this, 24, 18, 'Торговець', 'Скоро в мене з’являться товари. Заходь пізніше!'),
     ];
 
-    // ----- Зіткнення -----
     this.physics.add.collider(this.player, this.obstacles);
     this.physics.add.collider(this.player, this.npcs);
 
-    // ----- Камера стежить за героєм -----
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
 
-    // ----- Діалогове вікно -----
     this.createDialog();
     this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
   }
@@ -205,8 +169,6 @@ class GameScene extends Phaser.Scene {
     this.hint.setVisible(!!npc && !this.dialogBox.visible);
   }
 
-  // ---------- допоміжні методи ----------
-
   addObstacle(tileX, tileY, part) {
     const obj = this.obstacles.create(tileX * TILE * SCALE, tileY * TILE * SCALE, 'nature', part);
     obj.setScale(SCALE).refreshBody();
@@ -216,7 +178,7 @@ class GameScene extends Phaser.Scene {
     Object.entries(DIR_COL).forEach(([dir, col]) => {
       this.anims.create({
         key: 'walk-' + dir,
-        // рядки 0–3 — це кадри ходьби
+
         frames: this.anims.generateFrameNumbers(key, { frames: [col, col + 4, col + 8, col + 12] }),
         frameRate: 8,
         repeat: -1,
@@ -240,7 +202,6 @@ class GameScene extends Phaser.Scene {
   }
 
   showDialog(npc) {
-    // NPC повертається до героя
     const dx = this.player.x - npc.x;
     const dy = this.player.y - npc.y;
     if (Math.abs(dx) > Math.abs(dy)) npc.face(dx > 0 ? 'right' : 'left');
@@ -255,8 +216,6 @@ class GameScene extends Phaser.Scene {
     this.dialogBox.setVisible(false);
   }
 
-  // Якщо якоїсь картинки ще немає в папці assets, малюємо замість неї кольоровий квадрат,
-  // щоб гра все одно запускалася.
   makeFallbacks() {
     const fallback = {
       floor:  { color: 0x6abe30, cols: 22, rows: 26 },
@@ -283,7 +242,6 @@ class GameScene extends Phaser.Scene {
       g.generateTexture(key, f.cols * TILE, f.rows * TILE);
       g.destroy();
 
-      // ділимо квадрат на кадри, як справжній спрайтшит
       const tex = this.textures.get(key);
       let i = 0;
       for (let r = 0; r < f.rows; r++) {
@@ -295,7 +253,6 @@ class GameScene extends Phaser.Scene {
     });
   }
 
-  // запасний варіант для nature.png: кольорові квадрати на місцях дерева, каменя, квітів
   makeNatureFallback() {
     if (this.textures.exists('nature')) this.textures.remove('nature');
     const colors = { tree: 0x166534, rock: 0x78716c, flower1: 0xfacc15, flower2: 0xffffff, bush: 0x4d7c0f };
@@ -309,15 +266,11 @@ class GameScene extends Phaser.Scene {
   }
 }
 
-
-// =====================================================
-//  Запуск гри
-// =====================================================
 const config = {
   type: Phaser.AUTO,
   width: 800,
   height: 600,
-  pixelArt: true, // піксель-арт без розмиття
+  pixelArt: true,
   physics: {
     default: 'arcade',
     arcade: { debug: false },
